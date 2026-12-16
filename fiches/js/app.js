@@ -229,7 +229,7 @@
     });
     html += '<button class="add-animal" id="add-animal">' + ic('plus') + ' Ajouter un autre animal</button>';
     S.CLIENT_BOTTOM.forEach(function (s) { html += accHTML(c, s, c, 'c'); });
-    html += '</div><div class="bottom-bar"><button class="btn ghost" id="next">Section suivante ' + ic('chevron-down') + '</button>' +
+    html += '</div><div class="bottom-bar"><button class="btn ghost" id="next">Suivante ' + ic('chevron-down') + '</button>' +
       '<button class="btn orange" id="done">' + ic('check') + ' Terminer</button></div>';
     $app.innerHTML = html;
     bindForm(c);
@@ -264,9 +264,10 @@
         h += '<button type="button" class="chip' + (on ? ' on' : '') + '" data-opt="' + esc(o) + '" aria-pressed="' + on + '">' + esc(o) + '</button>';
       });
       h += '</div>';
+      if (data._pre && data._pre[f.id] && v) h += '<div class="pre-hint">' + ic('triangle-exclamation') + ' Prérempli d\'après les services : à vérifier</div>';
       if (f.other) {
         var otherOn = f.type === 'multi' ? (v || []).indexOf('Autre…') >= 0 : v === 'Autre…';
-        h += '<input type="text" class="input other-input" data-other="' + f.id + '" placeholder="Préciser…" value="' + esc(data[f.id + 'Autre'] || '') + '"' + (otherOn ? '' : ' hidden') + '>';
+        h += '<input type="text" class="input other-input" data-other="' + f.id + '" aria-label="' + esc(f.label) + ' : préciser" placeholder="Préciser…" value="' + esc(data[f.id + 'Autre'] || '') + '"' + (otherOn ? '' : ' hidden') + '>';
       }
     } else if (f.type === 'photo') {
       h += '<div class="photo-field">' + avatar(data) + '<div class="btns grow"><label class="btn line sm">' + ic('camera') + (data.photo ? ' Changer' : ' Ajouter une photo') +
@@ -277,7 +278,7 @@
         h += '<img class="sig-img" src="' + esc(data.signature) + '" alt="Signature"><div class="row" style="margin-top:6px"><span class="muted small grow">Signée le ' +
           esc(frDate(data.signatureDate)) + '</span><button type="button" class="btn ghost sm" data-sig-redo>Refaire</button></div>';
       } else {
-        h += '<div class="sig-wrap"><canvas data-sig></canvas><div class="sig-ph">Signer ici avec le doigt</div></div>' +
+        h += '<div class="sig-wrap"><canvas data-sig role="img" aria-label="Zone de signature"></canvas><div class="sig-ph">Signer ici avec le doigt</div></div>' +
           '<div class="row" style="margin-top:6px"><span class="grow"></span><button type="button" class="btn ghost sm" data-sig-clear>Effacer</button></div>';
       }
     } else {
@@ -302,7 +303,7 @@
       }
       if (f.suggest) {
         h += '<div class="sugs">' + f.suggest.map(function (s) {
-          return '<button type="button" class="sug' + (hasToken(v, s) ? ' on' : '') + '" data-sug="' + esc(s) + '">' + esc(s) + '</button>';
+          return '<button type="button" class="sug' + (hasToken(v, s) ? ' on' : '') + '" aria-pressed="' + hasToken(v, s) + '" data-sug="' + esc(s) + '">' + esc(s) + '</button>';
         }).join('') + '</div>';
       }
     }
@@ -402,7 +403,7 @@
     }
     DB.flush();
     leaveForm('#/client/' + encodeURIComponent(c.id));
-    toast('Fiche enregistrée ✓');
+    toast('Fiche enregistrée ✓', 1500);
   }
 
   function bindForm(c) {
@@ -450,9 +451,12 @@
           var arr = (data[f.id] || []).slice(), k = arr.indexOf(o);
           if (k >= 0) arr.splice(k, 1); else arr.push(o);
           data[f.id] = arr;
+        } else if (data._pre && data._pre[f.id] && data[f.id] === o) {
+          // Réponse préremplie : le toucher la confirme au lieu de la désélectionner
         } else {
           data[f.id] = data[f.id] === o ? '' : o;
         }
+        if (data._pre && data._pre[f.id]) { delete data._pre[f.id]; var ph = $('.pre-hint', w); if (ph) ph.remove(); }
         $$('.chip', w).forEach(function (b) {
           var val = b.getAttribute('data-opt');
           var on = f.type === 'multi' ? (data[f.id] || []).indexOf(val) >= 0 : data[f.id] === val;
@@ -474,7 +478,7 @@
         else tk.push(s);
         inp.value = tk.join(', ');
         data[f.id] = inp.value;
-        t.classList.toggle('on', hasToken(inp.value, s));
+        t.classList.toggle('on', hasToken(inp.value, s)); t.setAttribute('aria-pressed', hasToken(inp.value, s));
         changed(c); refreshForm(c);
         return;
       }
@@ -491,7 +495,7 @@
         var fId = t.getAttribute('data-in');
         data[fId] = t.value;
         var w = t.closest('[data-f]'); w.classList.remove('err');
-        $$('.sug', w).forEach(function (b) { b.classList.toggle('on', hasToken(t.value, b.getAttribute('data-sug'))); });
+        $$('.sug', w).forEach(function (b) { var on = hasToken(t.value, b.getAttribute('data-sug')); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
       } else if (t.hasAttribute('data-other')) {
         data[t.getAttribute('data-other') + 'Autre'] = t.value;
       } else return;
@@ -522,14 +526,16 @@
     var openEl = $('#form .acc.open'); if (openEl) initSignature(openEl);
   }
 
+  function prefill(o, k, v) { o[k] = v; o._pre = o._pre || {}; o._pre[k] = true; }
+
   /* Effets d'un choix : préremplissages + re-rendu si les options dépendent de l'espèce */
   function afterChoice(c, data, f, scope) {
     if (f.id === 'services') {
       c.animaux.forEach(function (a) {
-        if (a.espece === 'Chien' && !a.promenade && (c.services || []).indexOf('Promenades') >= 0) a.promenade = 'Oui';
+        if (a.espece === 'Chien' && !a.promenade && (c.services || []).indexOf('Promenades') >= 0) prefill(a, 'promenade', 'Oui');
       });
     }
-    if (f.id === 'espece' && data.espece === 'Chien' && !data.promenade && (c.services || []).indexOf('Promenades') >= 0) data.promenade = 'Oui';
+    if (f.id === 'espece' && data.espece === 'Chien' && !data.promenade && (c.services || []).indexOf('Promenades') >= 0) prefill(data, 'promenade', 'Oui');
     if ((f.id === 'consentEmail' || f.id === 'consentSms') && data[f.id]) {
       data.consentDate = today(); data.consentSource = 'Fiche client (visite)';
     }

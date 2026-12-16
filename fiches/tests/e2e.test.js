@@ -221,6 +221,24 @@ async function main() {
     });
   });
 
+  await test('2e. Promenade préremplie : signalée, et un toucher la confirme au lieu de la décocher', async () => {
+    await withApp(async (page) => {
+      await newClientForm(page);
+      await chip(page, 'c', 'prestation', 'services', 'Promenades');
+      await fillF(page, 'a0', 'identite', 'nom', 'Rex');
+      await chip(page, 'a0', 'identite', 'espece', 'Chien');
+      await openSec(page, 'a0', 'sorties');
+      const oui = page.locator('#acc-a0-sorties [data-f="promenade"] .chip[data-opt="Oui"]');
+      assert.strictEqual(await oui.getAttribute('aria-pressed'), 'true', 'promenade devrait être préremplie à Oui');
+      assert.strictEqual(await page.locator('#acc-a0-sorties [data-f="promenade"] .pre-hint').count(), 1, 'indication « prérempli » absente');
+      await oui.click();
+      assert.strictEqual(await oui.getAttribute('aria-pressed'), 'true', 'le 1er toucher doit confirmer, pas décocher');
+      assert.strictEqual(await page.locator('#acc-a0-sorties [data-f="promenade"] .pre-hint').count(), 0, 'indication devrait disparaître');
+      await oui.click();
+      assert.strictEqual(await oui.getAttribute('aria-pressed'), 'false', 'un 2e toucher décoche normalement');
+    });
+  });
+
   await test('2b. Matrice conditionnelle Chat', async () => {
     await withApp(async (page) => {
       await newClientForm(page);
