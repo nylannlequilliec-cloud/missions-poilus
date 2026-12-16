@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#232B45">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fiches Poilus">
+  <meta name="format-detection" content="telephone=no">
+  <title>Fiches clients — Mission Poilus</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="img/icon-192.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="preload" href="fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+  <div id="app" class="app">
+    <div class="boot"><img src="img/logo.png" alt="Mission Poilus" width="120" height="143"></div>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Navigation principale">
+    <a href="#/" data-tab="clients"><svg class="i"><use href="#i-address-card"/></svg><span>Clients</span></a>
+    <a href="#/relances" data-tab="relances"><svg class="i"><use href="#i-bell"/></svg><span>Relances</span><b class="badge" id="badge-relances" hidden></b></a>
+    <a href="#/reglages" data-tab="reglages"><svg class="i"><use href="#i-gear"/></svg><span>Réglages</span></a>
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="sheet" class="sheet" hidden></div>
+  <noscript>Activez JavaScript pour utiliser les fiches clients.</noscript>
+
+  <script src="js/icons.js?v=1"></script>
+  <script src="js/schema.js?v=1"></script>
+  <script src="js/relances.js?v=1"></script>
+  <script src="js/store.js?v=1"></script>
+  <script src="js/native.js?v=1"></script>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>
