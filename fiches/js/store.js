@@ -25,7 +25,11 @@
   function valid(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.clients)) return null;
     d.done = d.done || {}; d.settings = d.settings || {};
-    d.clients.forEach(function (c) { c.animaux = c.animaux || []; c.visites = c.visites || []; });
+    d.clients = d.clients.filter(function (c) { return c && typeof c === 'object'; });
+    d.clients.forEach(function (c) {
+      c.animaux = Array.isArray(c.animaux) ? c.animaux.filter(function (a) { return a && typeof a === 'object'; }) : [];
+      c.visites = Array.isArray(c.visites) ? c.visites : [];
+    });
     return d;
   }
   function parse(raw) { try { return valid(JSON.parse(raw)); } catch (e) { return null; } }
@@ -163,7 +167,8 @@
     exportJSON: function () { return JSON.stringify(Object.assign({ app: 'mission-poilus-fiches', exportedAt: new Date().toISOString() }, db)); },
     importJSON: function (text, mode) {
       var d = parse(text);
-      if (!d) throw new Error('Ce fichier n\'est pas une sauvegarde Mission Poilus valide.');
+      if (d) d.clients = d.clients.filter(function (c) { return c && typeof c === 'object' && typeof c.id === 'string'; });
+      if (!d || !d.clients.length) throw new Error('Ce fichier n\'est pas une sauvegarde Mission Poilus valide.');
       delete d.app; delete d.exportedAt;
       if (mode === 'merge') {
         var byId = {};

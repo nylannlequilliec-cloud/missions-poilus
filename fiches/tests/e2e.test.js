@@ -130,8 +130,7 @@ async function fillHenryKim(page) {
   await sug(page, 'a0', 'repas', 'repas', '1 dose matin');
   await sug(page, 'a0', 'repas', 'repas', '1 dose soir');
   // sorties
-  await chip(page, 'a0', 'sorties', 'sorties', 'Autre…');
-  await other(page, 'a0', 'sorties', 'sorties', '9h-11h30-15h30-19h');
+  await fillF(page, 'a0', 'sorties', 'sorties', '9h-11h30-15h30-19h');
   // maison
   await chip(page, 'a0', 'maison', 'brossage', 'Apprécié');
   await sug(page, 'a0', 'maison', 'couchage', 'sur le lit');
@@ -292,7 +291,7 @@ async function main() {
       await chip(page, 'a0', 'identite', 'sexe', 'Femelle');
       await fillF(page, 'a0', 'identite', 'race', 'Ratier');
       await chip(page, 'a0', 'sorties', 'promenade', 'Oui');
-      await chip(page, 'a0', 'sorties', 'sorties', 'Matin');
+      await fillF(page, 'a0', 'sorties', 'sorties', '9h, 19h');
       await chip(page, 'a0', 'comportement', 'aboiement', 'Souvent');
       await sug(page, 'a0', 'maison', 'couchage', 'sur le lit');
       await chip(page, 'a0', 'identite', 'espece', 'Chat');
@@ -307,7 +306,7 @@ async function main() {
       assert.ok(await on('identite', 'sexe', 'Femelle'), 'sexe conservé');
       assert.strictEqual(await page.inputValue('#a0-race'), 'Ratier', 'race conservée');
       assert.ok(await on('sorties', 'promenade', 'Oui'), 'promenade conservée');
-      assert.ok(await on('sorties', 'sorties', 'Matin'), 'sorties conservées');
+      assert.strictEqual(await page.inputValue('#a0-sorties'), '9h, 19h', 'sorties conservées');
       assert.ok(await on('comportement', 'aboiement', 'Souvent'), 'aboiement conservé');
       assert.strictEqual(await page.inputValue('#a0-couchage'), 'sur le lit', 'couchage conservé');
       await chip(page, 'a0', 'identite', 'espece', 'Chat');
@@ -384,8 +383,8 @@ async function main() {
   await test('3f. Pas de fiche fantôme : formulaire vide + rechargement + retour liste', async () => {
     await withApp(async (page) => {
       await newClientForm(page); await saved(page);
-      await page.reload(); await page.waitForSelector('#form');
-      await page.click('#back');
+      await page.reload();
+      // au redémarrage, le brouillon vide est purgé : retour direct à la liste
       await page.waitForSelector('#new');
       assert.strictEqual(await page.locator('.client-item').count(), 0);
     });

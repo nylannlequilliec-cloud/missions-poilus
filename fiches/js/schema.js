@@ -212,13 +212,13 @@
     },
     {
       id: 'sorties', title: 'Sorties', icon: 'person-walking',
-      when: function (a) { return isDogCat(a) || nac(a, ['Lapin', 'Furet', 'Cochon d\'Inde', 'Hamster / rat / souris', 'Oiseau', 'Autre…']) || (isNac(a) && !a.nacType); },
+      when: notFish,
       fields: [
         /* Chien */
         { id: 'promenade', label: 'Promenades à prévoir ?', type: 'yesno', key: true, when: isDog,
           hint: 'Rempli automatiquement si le service « Promenades » est coché.' },
-        { id: 'sorties', label: 'Horaires des sorties', type: 'multi', other: true, key: true, when: isDog,
-          options: ['Matin', 'Midi', 'Après-midi', 'Soir'] },
+        { id: 'sorties', label: 'Horaires des sorties', type: 'text', key: true, when: isDog, placeholder: 'ex. 9h, 11h30, 15h30 (promenade), 19h',
+          suggest: ['7h', '8h', '9h', '11h30', '12h', '15h30', '17h', '18h', '19h', '21h', '(promenade)'] },
         { id: 'promenadeDuree', label: 'Durée de promenade', type: 'choice', when: function (a) { return isDog(a) && a.promenade === 'Oui'; },
           options: ['15 min', '30 min', '45 min', '1 h et +'] },
         { id: 'laisse', label: 'Difficile à tenir en laisse ?', type: 'choice', key: true, options: ['Non', 'Un peu', 'Oui'], when: isDog },

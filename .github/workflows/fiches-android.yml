@@ -38,8 +38,10 @@ jobs:
       - name: SDK Android (préinstallé sur le runner)
         run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" | tail -3
 
-      - name: Tests unitaires (relances)
-        run: node fiches/tests/relances.test.js
+      - name: Tests unitaires (relances + script Google simulé)
+        run: |
+          TZ=Europe/Paris node fiches/tests/relances.test.js
+          node fiches/tests/apps-script.test.js
 
       - name: Dépendances Capacitor
         working-directory: fiches-android

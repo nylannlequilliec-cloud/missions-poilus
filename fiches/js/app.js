@@ -86,6 +86,7 @@
       lastEditId = null;
     }
     closeSheet();
+    ui.reveal = {};                       // les codes d'accès redeviennent masqués
     document.body.classList.remove('typing');
     var tab = { clients: 'clients', client: 'clients', edit: 'clients', relances: 'relances', reglages: 'reglages' }[r.name] || 'clients';
     $$('.tabbar a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-tab') === tab); });
@@ -377,7 +378,15 @@
     else finish(c);
   }
 
+  function animalEmpty(a) {
+    return !Object.keys(a).some(function (k) { return k !== 'id' && S.filled(a[k]); });
+  }
   function finish(c) {
+    // Un animal ajouté puis laissé vide ne bloque pas : il est retiré
+    if (c.animaux.length > 1) {
+      var kept = c.animaux.filter(function (a) { return !animalEmpty(a); });
+      if (kept.length && kept.length !== c.animaux.length) { c.animaux = kept; changed(c); renderForm(c, true); }
+    }
     var miss = S.missingRequired(c);
     $$('.f.err').forEach(function (x) { x.classList.remove('err'); });
     if (miss.length) {
@@ -1145,6 +1154,8 @@
   });
 
   DB.init().then(function () {
+    // Purge des brouillons vides (app fermée sur un formulaire vierge)
+    DB.clients().filter(function (c) { return DB.isEmpty(c); }).forEach(function (c) { DB.remove(c.id); });
     render();
     if (DB.settings().autoUrl) syncAuto(false);
     if (N.isNative) scheduleNotifs(false);
