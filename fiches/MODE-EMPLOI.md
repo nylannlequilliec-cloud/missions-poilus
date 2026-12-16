@@ -3,8 +3,9 @@
 ## 1. Installer l'application (une seule fois)
 
 **Android (recommandé : vraie application)**
-1. Sur le téléphone, ouvrir la page *Releases* du dépôt GitHub → « Fiches Poilus — application Android ».
-2. Toucher **FichesPoilus.apk**, puis autoriser « Installer des applications inconnues » quand Android le demande.
+1. Sur le téléphone, ouvrir ce lien (toujours la dernière version) :
+   **https://github.com/nylannlequilliec-cloud/missions-poilus/releases/latest/download/FichesPoilus.apk**
+2. Ouvrir le fichier téléchargé, puis autoriser « Installer des applications inconnues » quand Android le demande.
 3. L'icône **Fiches Poilus** apparaît sur l'écran d'accueil.
 
 **iPhone (ou Android sans APK)**
