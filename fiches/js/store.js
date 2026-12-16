@@ -157,6 +157,8 @@
     try { if (global.BroadcastChannel) { chan = chan || new BroadcastChannel('mp-fiches'); chan.onmessage = function (e) { onTabMsg(e.data); }; chan.postMessage(m); return; } } catch (e) { /* noop */ }
     try { localStorage.setItem('mp-fiches-tab', JSON.stringify(m)); } catch (e) { /* noop */ }
   }
+  // Page restaurée par le bouton « précédent » du navigateur : elle a pu manquer l'annonce d'un autre onglet
+  global.addEventListener && global.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
   global.addEventListener && global.addEventListener('storage', function (e) {
     if (e.key === 'mp-fiches-tab' && e.newValue) { try { onTabMsg(JSON.parse(e.newValue)); } catch (x) { /* noop */ } }
   });
