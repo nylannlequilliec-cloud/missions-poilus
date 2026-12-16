@@ -121,6 +121,8 @@ jobs:
 
   release:
     needs: [build, emulator-test]
+    # Seules les branches validées publient l'APK téléchargeable
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/trusting-hypatia-bux3wm'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -131,11 +133,13 @@ jobs:
       - name: Publier l'APK (release « fiches-android »)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: fiches-android
+          # un tag par build (un tag existant ne se déplace pas) ; « latest » = lien stable :
+          # https://github.com/<dépôt>/releases/latest/download/FichesPoilus.apk
+          tag_name: fiches-android-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: Fiches Poilus — application Android
+          name: Fiches Poilus — application Android (build ${{ github.run_number }})
           prerelease: false
-          make_latest: false
+          make_latest: true
           files: FichesPoilus.apk
           body: |
             📱 **Application Android « Fiches Poilus »** (build ${{ github.run_number }}, commit ${{ github.sha }})

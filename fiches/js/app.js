@@ -185,6 +185,12 @@
     renderForm(c);
   }
 
+  /* Quitter le formulaire SANS laisser l'écran d'édition dans l'historique
+     (sinon « retour » depuis la fiche rouvre le formulaire, en boucle) */
+  function leaveForm(hash) {
+    location.replace(location.href.split('#')[0] + hash);
+  }
+
   function firstIncompleteSection(c) {
     var secs = formSections(c);
     for (var i = 0; i < secs.length; i++) {
@@ -386,8 +392,7 @@
       return;
     }
     DB.flush();
-    lastEditId = null;
-    go('#/client/' + encodeURIComponent(c.id));
+    leaveForm('#/client/' + encodeURIComponent(c.id));
     toast('Fiche enregistrée ✓');
   }
 
@@ -395,7 +400,7 @@
     var form = $('#form');
     $('#back').onclick = function () {
       DB.flush();
-      if (DB.isEmpty(c)) go('#/'); else go('#/client/' + encodeURIComponent(c.id));
+      leaveForm(DB.isEmpty(c) ? '#/' : '#/client/' + encodeURIComponent(c.id));
     };
     $('#next').onclick = function () { nextAcc(c); };
     $('#done').onclick = function () { finish(c); };
@@ -464,7 +469,7 @@
         changed(c); refreshForm(c);
         return;
       }
-      if (t.hasAttribute('data-photo-del')) { delete data.photo; changed(c); renderForm(c, true); return; }
+      if (t.hasAttribute('data-photo-del')) { data.photo = ''; changed(c); renderForm(c, true); return; }
       if (t.hasAttribute('data-sig-redo')) { delete data.signature; delete data.signatureDate; changed(c); renderForm(c, true); return; }
       if (t.hasAttribute('data-sig-clear')) { var cv = $('[data-sig]', w); if (cv && cv._clear) cv._clear(); return; }
     });
@@ -489,7 +494,8 @@
       if (t.hasAttribute('data-photo') && t.files && t.files[0]) {
         var acc = t.closest('.acc'), data = scopeData(c, acc.getAttribute('data-scope'));
         compressImage(t.files[0], 480, 0.72).then(function (url) {
-          data.photo = url; changed(c); renderForm(c, true); toast('Photo ajoutée');
+          data.photo = url; changed(c); toast('Photo ajoutée');
+          var r = route(); if (r.name === 'edit' && r.id === c.id) renderForm(c, true);
         }).catch(function () { toast('Impossible de lire cette photo'); });
       }
     });
@@ -868,9 +874,10 @@
     }
     var c = e.client;
     var mailOk = R.canSend(c, 'email'), smsOk = R.canSend(c, 'sms');
-    var auto = DB.settings().autoUrl && mailOk && (e.type === 'anniv' || e.type === 'adoption');
+    var auto = DB.settings().autoUrl && !DB.settings().syncError && mailOk && (e.type === 'anniv' || e.type === 'adoption');
     h += '<div class="rel-actions">';
-    if (auto) h += '<span class="pill green" style="align-self:center">' + ic('cloud-arrow-up') + ' E-mail automatique</span>';
+    if (auto) h += '<span class="pill green" style="align-self:center">' + ic('cloud-arrow-up') + ' E-mail auto' + (e.dans > 0 ? '' : ' en cours') + '</span>';
+    if (auto && e.dans < 0) h += '<button class="btn orange" data-send="email">' + ic('envelope') + ' Envoyer</button>';
     else if (mailOk) h += '<button class="btn orange" data-send="email">' + ic('envelope') + ' E-mail</button>';
     if (smsOk) h += '<button class="btn" data-send="sms">' + ic('comment-sms') + ' SMS</button><button class="btn" data-send="whatsapp" aria-label="WhatsApp">' + ic('whatsapp') + '</button>';
     if (!mailOk && !smsOk) h += '<a class="btn ghost" href="#/edit/' + encodeURIComponent(c.id) + '">' + ic('pen') + ' ' + (c.email || c.tel ? 'Consentement à recueillir' : 'Coordonnées manquantes') + '</a>';
@@ -1017,8 +1024,8 @@
     var fr = new FileReader();
     fr.onload = function () {
       var text = fr.result, n;
-      try { n = JSON.parse(text).clients.length; } catch (e) { toast('Fichier illisible'); return; }
-      sheet('<h2>Importer ' + n + ' fiche(s)</h2><p><b>Fusionner</b> garde vos fiches actuelles et ajoute / met à jour celles du fichier. <b>Remplacer</b> efface tout ce qui est sur ce téléphone.</p><div class="btns">' +
+      try { var parsed = JSON.parse(text); if (!Array.isArray(parsed.clients)) throw 0; n = parsed.clients.length; } catch (e) { toast('Ce fichier n\'est pas une sauvegarde valide'); return; }
+      sheet('<h2>Importer ' + esc(n) + ' fiche(s)</h2><p><b>Fusionner</b> garde vos fiches actuelles et ajoute / met à jour celles du fichier. <b>Remplacer</b> efface tout ce qui est sur ce téléphone.</p><div class="btns">' +
         '<button class="btn orange block" data-m="merge">Fusionner (recommandé)</button><button class="btn danger block" data-m="replace">Remplacer tout</button><button class="btn ghost block" data-m="">Annuler</button></div>', function (el) {
         $$('[data-m]', el).forEach(function (b) {
           b.onclick = function () {

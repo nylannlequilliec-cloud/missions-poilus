@@ -138,4 +138,21 @@ t('mention de désinscription dans les envois', () => {
   assert.ok(m.email.includes('STOP')); assert.ok(m.sms.includes('STOP'));
   assert.ok(decodeURIComponent(R.links(henry, m).email).includes('STOP'));
 });
+t('régression : « Animal décédé = Non » ne coupe PAS les relances', () => {
+  const c = { ...henry, animaux: [{ ...kim, decede: 'Non' }] };
+  assert.ok(R.compute([c], { today: new Date(2026, 11, 6) }).find(e => e.type === 'anniv'));
+  assert.ok(R.ics([c]).includes('Anniversaire de Kim'));
+  const d = { ...henry, animaux: [{ ...kim, decede: 'Oui' }] };
+  assert.ok(!R.compute([d], { today: new Date(2026, 11, 6) }).find(e => e.type === 'anniv'));
+  assert.ok(!R.ics([d]).includes('Anniversaire de Kim'));
+});
+t('régression : changement d\'heure (rappel J-30, suivi J+7, .ics)', () => {
+  const c = { ...henry, animaux: [{ id: 'v', nom: 'Rex', vaccinRappel: '2027-04-20' }] };
+  const ev = R.compute([c], { today: new Date(2027, 2, 21) }).find(e => e.type === 'vaccin');
+  assert.strictEqual(ev.dateISO, '2027-03-21'); assert.strictEqual(ev.dans, 0);
+  const p = { ...henry, dateVisite: '2027-10-25', visites: [] };
+  assert.ok(R.compute([p], { today: new Date(2027, 10, 1) }).find(e => e.type === 'suivi' && e.dans === 0));
+  const s = R.ics([{ ...henry, animaux: [{ id: 'z', nom: 'Oct', naissance: '2020-10-25' }] }]);
+  assert.ok(s.includes('DTSTART;VALUE=DATE:20201025') && s.includes('DTEND;VALUE=DATE:20201026'));
+});
 console.log(`\n${n} tests OK`);

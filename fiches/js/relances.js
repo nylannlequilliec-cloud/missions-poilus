@@ -22,6 +22,8 @@
     return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (j < 10 ? '0' : '') + j;
   }
   function midnight(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  /* Ajout de jours calendaires (robuste aux changements d'heure) */
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
   function daysBetween(a, b) { return Math.round((midnight(b) - midnight(a)) / DAY); }
   function addMonths(d, n) {
     var r = new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
@@ -161,7 +163,7 @@
       var base = { client: c, maitre: maitreNom(c), animaux: animauxTxt };
 
       animaux.forEach(function (a) {
-        if (a.decede) return;
+        if (a.decede === 'Oui' || a.decede === true) return;
         var n = parseISO(a.naissance);
         if (n) {
           var d = nearestAnniv(n, today, before);
@@ -180,7 +182,7 @@
         if (v || vr) {
           var due = vr || addMonths(v, 12);
           // rappel 30 j avant l'échéance (le temps de prendre RDV), affiché jusqu'à l'échéance
-          var remind = new Date(due.getTime() - 30 * DAY);
+          var remind = addDays(due, -30);
           var ev = Object.assign({ type: 'vaccin', animal: a, date: remind, echeance: fr(due),
             key: 'vaccin|' + c.id + '|' + a.id + '|' + iso(due) }, base);
           ev.dans = daysBetween(today, remind);
@@ -219,7 +221,7 @@
       // Prospect : visite de présentation sans garde enregistrée → relance J+7 puis J+30
       if (first && !visites.length && animaux.length) {
         [7, 30].forEach(function (j) {
-          var d4 = new Date(first.getTime() + j * DAY);
+          var d4 = addDays(first, j);
           push(Object.assign({ type: 'suivi', date: d4, key: 'suivi|' + c.id + '|' + j }, base));
         });
       }
@@ -300,7 +302,7 @@
     var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mission Poilus//Fiches clients//FR', 'CALSCALE:GREGORIAN',
       'X-WR-CALNAME:Mission Poilus — Relances'];
     function ev(uid, date, title, desc, yearly) {
-      var end = new Date(date.getTime() + DAY);
+      var end = addDays(date, 1);
       L.push('BEGIN:VEVENT', 'UID:' + uid + '@mission-poilus.com', 'DTSTAMP:' + stamp,
         'DTSTART;VALUE=DATE:' + d8(date), 'DTEND;VALUE=DATE:' + d8(end), 'SUMMARY:' + esc(title));
       if (desc) L.push('DESCRIPTION:' + esc(desc));
@@ -310,13 +312,13 @@
     (clients || []).forEach(function (c) {
       var who = [c.prenom, c.nom].filter(Boolean).join(' ');
       (c.animaux || []).forEach(function (a) {
-        if (!a.nom || a.decede) return;
+        if (!a.nom || a.decede === 'Oui' || a.decede === true) return;
         var n = parseISO(a.naissance);
         if (n) ev('anniv-' + a.id, n, '🎂 Anniversaire de ' + a.nom + ' (' + who + ')', 'Envoyer un petit mot à ' + who + ' — ' + (c.tel || '') + ' ' + (c.email || ''), true);
         var ad = parseISO(a.adoption);
         if (ad) ev('adopt-' + a.id, ad, '🏡 Adoptiversaire de ' + a.nom + ' (' + who + ')', '', true);
         var v = parseISO(a.vaccinDate), vr = parseISO(a.vaccinRappel);
-        if (v || vr) { var due = vr || addMonths(v, 12); if (due >= midnight(now)) ev('vaccin-' + a.id + '-' + iso(due), new Date(due.getTime() - 30 * DAY), '💉 Rappel vaccin de ' + a.nom + ' le ' + fr(due) + ' (' + who + ')', '', false); }
+        if (v || vr) { var due = vr || addMonths(v, 12); if (due >= midnight(now)) ev('vaccin-' + a.id + '-' + iso(due), addDays(due, -30), '💉 Rappel vaccin de ' + a.nom + ' le ' + fr(due) + ' (' + who + ')', '', false); }
       });
     });
     L.push('END:VCALENDAR');
@@ -326,6 +328,6 @@
   global.MP_RELANCES = {
     TEMPLATES: TEMPLATES, DEFAULT_SIGNATURE: DEFAULT_SIGNATURE,
     compute: compute, message: message, canSend: canSend, CAMPAGNES: CAMPAGNES, links: links, ics: ics,
-    util: { parseISO: parseISO, iso: iso, fr: fr, addMonths: addMonths, annivIn: annivIn, daysBetween: daysBetween, telIntl: telIntl, lastContact: lastContact }
+    util: { addDays: addDays, parseISO: parseISO, iso: iso, fr: fr, addMonths: addMonths, annivIn: annivIn, daysBetween: daysBetween, telIntl: telIntl, lastContact: lastContact }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

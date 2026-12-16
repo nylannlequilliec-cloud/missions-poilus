@@ -1,8 +1,8 @@
 /* Service worker — Fiches clients Mission Poilus : fonctionne hors ligne.
    Incrémenter VERSION à chaque mise à jour des fichiers. */
-var VERSION = 'fiches-v1';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=1',
-  'js/icons.js?v=1', 'js/schema.js?v=1', 'js/relances.js?v=1', 'js/store.js?v=1', 'js/native.js?v=1', 'js/app.js?v=1',
+var VERSION = 'fiches-v2';
+var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=2',
+  'js/icons.js?v=2', 'js/schema.js?v=2', 'js/relances.js?v=2', 'js/store.js?v=2', 'js/native.js?v=2', 'js/app.js?v=2',
   'fonts/poppins-400.woff2', 'fonts/poppins-500.woff2', 'fonts/poppins-600.woff2', 'fonts/poppins-700.woff2',
   'img/logo.png', 'img/icon-192.png', 'img/icon-512.png', 'integrations/relances-auto.gs'];
 
@@ -20,13 +20,15 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(function (r) {
-      var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put('index.html', copy); }); return r;
+      // On ne met en cache qu'une vraie page de l'app (pas une erreur ni un portail Wi-Fi)
+      if (r.ok && !r.redirected && r.type === 'basic') { var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put('index.html', copy); }); }
+      return r;
     }).catch(function () { return caches.match('index.html'); }));
     return;
   }
   e.respondWith(caches.match(req).then(function (hit) {
     return hit || fetch(req).then(function (r) {
-      if (r.ok) { var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
+      if (r.ok && !r.redirected) { var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); }
       return r;
     });
   }));

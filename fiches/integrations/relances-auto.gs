@@ -79,6 +79,10 @@ function doPost(e) {
     var props = PropertiesService.getScriptProperties();
     if (data.templates) props.setProperty('TEMPLATES', JSON.stringify(data.templates));
     props.setProperty('LAST_SYNC', new Date().toISOString());
+    // Fiche ajoutée après l'heure d'envoi : on envoie tout de suite ce qui est dû aujourd'hui
+    if (+Utilities.formatDate(new Date(), FUSEAU, 'H') >= HEURE_ENVOI) {
+      try { envoyerRelances(); } catch (err) { Logger.log(err); }
+    }
     return json_({ ok: true, count: rows.length, sent: envoisRecents_() });
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
@@ -109,8 +113,9 @@ function envoyerRelances() {
   var deja = {};
   envois.getDataRange().getValues().slice(1).forEach(function (r) { deja[String(r[0])] = true; });
   var tpl = JSON.parse(PropertiesService.getScriptProperties().getProperty('TEMPLATES') || '{}');
-  var auj = Utilities.formatDate(new Date(), FUSEAU, 'yyyy-MM-dd');
-  var y = +auj.slice(0, 4);
+  // Aujourd'hui + rattrapage des 2 jours précédents (fiche saisie après 9 h, panne, quota…)
+  var jours = [0, 1, 2].map(function (k) { return Utilities.formatDate(new Date(Date.now() - k * 864e5), FUSEAU, 'yyyy-MM-dd'); });
+  var erreurs = 0, envoyes = 0;
 
   animaux.forEach(function (r) {
     var c = { id: r[0], prenom: r[1], nom: r[2], email: r[3] };
@@ -118,20 +123,29 @@ function envoyerRelances() {
     if (!c.email || !a.nom || a.decede) return;
     [['anniv', a.naissance], ['adoption', a.adoption]].forEach(function (k) {
       var type = k[0], date = k[1];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-      if (annivCetteAnnee_(date, y) !== auj) return;
-      var age = y - +date.slice(0, 4);
-      if (age < 1) return;
-      var cle = type + '|' + c.id + '|' + a.id + '|' + y;          // même clé que l'application
-      if (deja[cle] || !tpl[type]) return;
-      var vars = { maitre: c.prenom || ('M./Mme ' + c.nom), animal: a.nom, age: age + ' an' + (age > 1 ? 's' : '') };
-      var sujet = remplir_(tpl[type].sujet, vars);
-      var texte = remplir_(tpl[type].email || tpl[type].texte, vars);
-      MailApp.sendEmail({ to: c.email, subject: sujet, body: texte, htmlBody: html_(texte), name: NOM_EXPEDITEUR });
-      envois.appendRow([cle, new Date(), type, c.email, a.nom]);
-      deja[cle] = true;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !tpl[type]) return;
+      jours.forEach(function (jour) {
+        var y = +jour.slice(0, 4);
+        if (annivCetteAnnee_(date, y) !== jour) return;
+        var age = y - +date.slice(0, 4);
+        if (age < 1) return;
+        var cle = type + '|' + c.id + '|' + a.id + '|' + y;          // même clé que l'application
+        if (deja[cle]) return;
+        var vars = { maitre: c.prenom || ('M./Mme ' + c.nom), animal: a.nom, age: age + ' an' + (age > 1 ? 's' : '') };
+        var sujet = remplir_(tpl[type].sujet, vars);
+        var texte = remplir_(tpl[type].email || tpl[type].texte, vars);
+        try {
+          MailApp.sendEmail({ to: c.email, subject: sujet, body: texte, htmlBody: html_(texte), name: NOM_EXPEDITEUR });
+          envois.appendRow([cle, new Date(), type, c.email, a.nom]);
+          deja[cle] = true; envoyes++;
+        } catch (err) {
+          erreurs++;
+          Logger.log('Échec envoi ' + cle + ' → ' + c.email + ' : ' + err);   // on continue avec les suivants
+        }
+      });
     });
   });
+  Logger.log(envoyes + ' e-mail(s) envoyé(s), ' + erreurs + ' échec(s). Quota restant : ' + MailApp.getRemainingDailyQuota());
 }
 
 /* 29/02 fêté le 28/02 les années non bissextiles */

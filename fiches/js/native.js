@@ -92,7 +92,7 @@
         var list = events.map(function (ev) {
           var at = new Date(ev.date.getFullYear(), ev.date.getMonth(), ev.date.getDate(), 9, 0, 0);
           if (at.getTime() <= now) return null;
-          return { id: hash(ev.key), title: ev.notifTitle, body: ev.notifBody, schedule: { at: at, allowWhileIdle: true },
+          return { id: hash(ev.key), title: ev.notifTitle, body: ev.notifBody, schedule: { at: at, allowWhileIdle: true }, isExactNotification: false,
             extra: { mp: 1, route: ev.route } };
         }).filter(Boolean).slice(0, 60);
         return list.length ? LN.schedule({ notifications: list }).then(function () { return list.length; }) : 0;

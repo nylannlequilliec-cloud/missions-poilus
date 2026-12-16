@@ -69,7 +69,7 @@
   /* Copie sans photos ni signature (pour le miroir localStorage) */
   function light(d) {
     return JSON.stringify(d, function (k, v) {
-      if ((k === 'photo' || k === 'signature') && typeof v === 'string' && v.indexOf('data:') === 0) return undefined;
+      if ((k === 'photo' || k === 'signature') && typeof v === 'string' && v.indexOf('data:') === 0) return 'idb'; // contenu dans IndexedDB
       return v;
     });
   }
@@ -79,9 +79,9 @@
     (source.clients || []).forEach(function (c) { byId[c.id] = c; });
     target.clients.forEach(function (c) {
       var s = byId[c.id]; if (!s) return;
-      if (!c.signature && s.signature) c.signature = s.signature;
+      if (c.signature === 'idb') c.signature = s.signature || '';
       var am = {}; (s.animaux || []).forEach(function (a) { am[a.id] = a; });
-      c.animaux.forEach(function (a) { if (!a.photo && am[a.id] && am[a.id].photo) a.photo = am[a.id].photo; });
+      c.animaux.forEach(function (a) { if (a.photo === 'idb') a.photo = (am[a.id] && am[a.id].photo) || ''; });
     });
     return target;
   }
@@ -94,7 +94,7 @@
       fromIdb = valid(fromIdb);
       var fromLs = parse(localStorage.getItem(KEY)) || parse(localStorage.getItem(BAK));
       if (fromIdb && fromLs && (fromLs.savedAt || '') > (fromIdb.savedAt || '')) db = mergePhotos(fromLs, fromIdb);
-      else db = fromIdb || fromLs || empty();
+      else db = fromIdb || (fromLs ? mergePhotos(fromLs, empty()) : null) || empty();
       if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) { /* noop */ } }
       return db;
     });
