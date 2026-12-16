@@ -1,0 +1,15 @@
+{
+  "appId": "com.missionpoilus.fiches",
+  "appName": "Fiches Poilus",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#FDFAF4"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_paw",
+      "iconColor": "#F28C28"
+    }
+  }
+}
