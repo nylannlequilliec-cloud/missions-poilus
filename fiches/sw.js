@@ -1,8 +1,8 @@
 /* Service worker — Fiches clients Mission Poilus : fonctionne hors ligne.
    Incrémenter VERSION à chaque mise à jour des fichiers. */
-var VERSION = 'fiches-v3';
-var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=3',
-  'js/icons.js?v=3', 'js/schema.js?v=3', 'js/relances.js?v=3', 'js/store.js?v=3', 'js/native.js?v=3', 'js/app.js?v=3',
+var VERSION = 'fiches-v4';
+var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=4',
+  'js/icons.js?v=4', 'js/schema.js?v=4', 'js/relances.js?v=4', 'js/store.js?v=4', 'js/native.js?v=4', 'js/app.js?v=4',
   'fonts/poppins-400.woff2', 'fonts/poppins-500.woff2', 'fonts/poppins-600.woff2', 'fonts/poppins-700.woff2',
   'img/logo.png', 'img/icon-192.png', 'img/icon-512.png', 'integrations/relances-auto.gs'];
 

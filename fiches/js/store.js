@@ -101,6 +101,7 @@
   }
 
   function init() {
+    announce();
     return idbOpen().then(function (h) {
       idb = h;
       return idbGet('db');
@@ -116,6 +117,7 @@
 
   function writeNow() {
     clearTimeout(timer); timer = null;
+    if (locked) return Promise.resolve(false); // onglet en pause : n'écrase jamais l'onglet actif
     db.savedAt = new Date().toISOString();
     var ok = true;
     try {
@@ -134,28 +136,29 @@
     return p;
   }
   function save(immediate) {
+    if (locked) return Promise.resolve(false);
     if (immediate) return writeNow();
     clearTimeout(timer);
     timer = setTimeout(writeNow, 250);
     return Promise.resolve(true);
   }
-  /* Un autre onglet (navigateur) a enregistré : on recharge ses données au lieu de les écraser plus tard. */
+  /* Un seul onglet actif à la fois (navigateur uniquement ; l'APK n'a qu'une fenêtre).
+     Le dernier ouvert prend la main : l'ancien enregistre ce qu'il a en attente puis se met en pause.
+     Plus simple et plus sûr qu'une fusion : aucune modification ne peut en écraser une autre. */
+  var tabId = uid(), locked = false, chan = null;
+  function onTabMsg(m) {
+    if (!m || m.type !== 'hello' || m.id === tabId || locked || !db) return;
+    if (timer) writeNow();
+    locked = true;
+    notify('locked');
+  }
+  function announce() {
+    var m = { type: 'hello', id: tabId, at: Date.now() };
+    try { if (global.BroadcastChannel) { chan = chan || new BroadcastChannel('mp-fiches'); chan.onmessage = function (e) { onTabMsg(e.data); }; chan.postMessage(m); return; } } catch (e) { /* noop */ }
+    try { localStorage.setItem('mp-fiches-tab', JSON.stringify(m)); } catch (e) { /* noop */ }
+  }
   global.addEventListener && global.addEventListener('storage', function (e) {
-    if (e.key !== KEY || !e.newValue || !db) return;
-    var other = parse(e.newValue);
-    if (!other || (other.savedAt || '') <= (db.savedAt || '')) return;
-    var pending = !!timer;
-    var mine = db;
-    // nos modifications pas encore enregistrées (fiches plus récentes ici) sont gardées
-    var byId = {}; other.clients.forEach(function (c) { byId[c.id] = c; });
-    mine.clients.forEach(function (c) {
-      var o = byId[c.id];
-      if (o && (c.updatedAt || '') > (o.updatedAt || '')) other.clients[other.clients.indexOf(o)] = c;
-      else if (!o && pending && (c.updatedAt || '') > (other.savedAt || '')) other.clients.unshift(c);
-    });
-    db = mergePhotos(other, mine, true);
-    idbGet('db').then(function (fromIdb) { mergePhotos(db, valid(fromIdb), true); notify('reload'); });
-    if (pending) save();
+    if (e.key === 'mp-fiches-tab' && e.newValue) { try { onTabMsg(JSON.parse(e.newValue)); } catch (x) { /* noop */ } }
   });
 
   // Ne jamais perdre la dernière frappe
@@ -165,6 +168,7 @@
   var api = {
     init: init, uid: uid, todayISO: todayISO,
     get db() { return db; },
+    get locked() { return locked; },
     on: function (fn) { listeners.push(fn); },
     save: save, flush: function () { return timer ? writeNow() : Promise.resolve(true); },
 
@@ -195,7 +199,9 @@
     markDone: function (key, how) { db.done[key] = { at: new Date().toISOString(), how: how || 'manuel' }; return save(); },
     unmarkDone: function (key) { delete db.done[key]; return save(); },
 
-    exportJSON: function () { return JSON.stringify(Object.assign({ app: 'mission-poilus-fiches', exportedAt: new Date().toISOString() }, db)); },
+    exportJSON: function () {
+      return JSON.stringify(Object.assign({ app: 'mission-poilus-fiches', exportedAt: new Date().toISOString() }, db), function (k, v) { return k === '_pre' ? undefined : v; });
+    },
     importJSON: function (text, mode) {
       var d = parse(text);
       if (d) d.clients = d.clients.filter(function (c) { return c && typeof c === 'object' && typeof c.id === 'string'; });

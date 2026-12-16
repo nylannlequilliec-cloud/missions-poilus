@@ -606,9 +606,19 @@ async function main() {
       for (const n of ['Choupi', 'Tom']) {
         assert.strictEqual(await card(n).count(), 1, n + ' présent');
         assert.strictEqual(await card(n).locator('[data-send]').count(), 0, n + ' : aucun bouton d\'envoi');
-        assert.ok(/Consentement à recueillir/.test(await card(n).textContent()), n + ' : lien consentement');
+        const lbl = n === 'Tom' ? /Pas de consentement/ : /Consentement à recueillir/; // refus explicite ≠ pas encore demandé
+        assert.ok(lbl.test(await card(n).textContent()), n + ' : libellé consentement');
       }
       assert.strictEqual(await card('Nala').locator('[data-send="email"]').count(), 1);
+      // toucher E-mail ne marque pas « fait » tout seul : l'appli demande au retour
+      await page.evaluate(() => { window.open = () => null; MP_NATIVE.open = () => {}; });
+      await card('Nala').locator('[data-send="email"]').click();
+      await page.waitForSelector('[data-sent-no]');
+      assert.strictEqual(await page.evaluate(() => Object.keys(MP_STORE.db.done).length), 0, 'rien de marqué fait avant confirmation');
+      await card('Nala').locator('[data-sent-no]').click();
+      await card('Nala').locator('[data-send="email"]').click();
+      await card('Nala').locator('[data-sent-yes]').click();
+      assert.strictEqual(await page.evaluate(() => Object.keys(MP_STORE.db.done).length), 1, 'marqué fait après « Oui »');
       assert.strictEqual(await card('Nala').locator('[data-send="sms"]').count(), 0, 'SMS sans consentement SMS');
     });
   });
@@ -698,24 +708,26 @@ async function main() {
     });
   });
 
-  await test('12. Deux onglets : les modifications de l\'un ne sont pas écrasées par l\'autre', async () => {
+  await test('12. Deux onglets : l\'ancien se met en pause sans rien perdre, « Continuer ici » reprend la main', async () => {
     const ctx = await newCtx();
     try {
-      const a = await newPage(ctx), b = await newPage(ctx);
+      const a = await newPage(ctx);
       await seed(a, [mkClient({ id: 'tA', nom: 'ALPHA' }), mkClient({ id: 'tB', nom: 'BRAVO' })]);
-      await b.goto(BASE); await b.waitForSelector('.client-item');
-      // onglet A : modifie ALPHA
       await a.goto(BASE + '#/edit/tA'); await a.waitForSelector('#form');
-      await a.fill('#c-prenom', 'Alice'); await a.waitForTimeout(600);
-      // onglet B (ouvert avant) : modifie BRAVO puis crée une fiche
+      await a.fill('#c-prenom', 'Alice');            // modification encore en attente (< 250 ms)
+      const b = await newPage(ctx); await b.goto(BASE); await b.waitForSelector('.client-item');
+      await a.waitForSelector('.lock-screen', { timeout: 3000 });
+      assert.strictEqual(await b.locator('.lock-screen').count(), 0, 'le nouvel onglet ne doit pas être en pause');
+      assert.ok((await b.textContent('#list, body')).includes('Alice'), 'la saisie en attente de l\'ancien onglet doit être enregistrée');
+      // l'onglet en pause n'écrit plus rien
+      await a.evaluate(() => { MP_STORE.clients()[0].prenom = 'ECRASE'; return MP_STORE.save(true); });
       await b.goto(BASE + '#/edit/tB'); await b.waitForSelector('#form');
       await b.fill('#c-prenom', 'Bob'); await b.waitForTimeout(600);
-      // onglet A modifie encore ALPHA (il doit avoir reçu la modif de B)
-      await a.fill('#c-notes', 'Note A').catch(() => {});
-      await a.fill('#c-prenom', 'Alicia'); await a.waitForTimeout(600);
-      const c = await newPage(ctx); await c.goto(BASE); await c.waitForSelector('.client-item');
-      const st = await c.evaluate(() => MP_STORE.clients().map(x => x.nom + ':' + (x.prenom || '')).sort().join('|'));
-      assert.strictEqual(st, 'ALPHA:Alicia|BRAVO:Bob');
+      // reprise de la main dans A : il voit les données de B, B se met en pause
+      await a.click('#take-over'); await a.waitForSelector('.client-item, #form');
+      await b.waitForSelector('.lock-screen', { timeout: 3000 });
+      const st = await a.evaluate(() => MP_STORE.clients().map(x => x.nom + ':' + (x.prenom || '')).sort().join('|'));
+      assert.strictEqual(st, 'ALPHA:Alice|BRAVO:Bob');
     } finally { await ctx.close(); }
   });
 

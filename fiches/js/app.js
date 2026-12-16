@@ -8,7 +8,7 @@
   var VERSION = '1.0.0';
   var $app = document.getElementById('app');
   var $sheet = document.getElementById('sheet');
-  var ui = { open: null, animal: {}, relTab: 'todo', reveal: {}, installEvt: null };
+  var ui = { open: null, animal: {}, relTab: 'todo', reveal: {}, sent: {}, installEvt: null };
 
   /* ---------------- Utilitaires ---------------- */
   function esc(s) {
@@ -215,7 +215,6 @@
   }
 
   function renderForm(c, keepScroll) {
-    ui.formClient = c;
     var y = window.scrollY;
     var isNew = !c.nom && !c.tel;
     var html = '<header class="top"><button class="icon-btn" id="back" aria-label="Retour">' + ic('arrow-left') + '</button>' +
@@ -419,7 +418,7 @@
     $('#done').onclick = function () { finish(c); };
     $('#add-animal').onclick = function () {
       var last = c.animaux[c.animaux.length - 1];
-      if (c.animaux.length > 1 && last && Object.keys(last).length <= 1) { openAcc('a' + (c.animaux.length - 1) + '-identite'); return; } // anti double-toucher
+      if (c.animaux.length > 1 && last && Object.keys(last).every(function (k) { return k === 'id' || !S.filled(last[k]); })) { openAcc('a' + (c.animaux.length - 1) + '-identite'); return; } // anti double-toucher
       c.animaux.push({ id: DB.uid() });
       ui.open = 'a' + (c.animaux.length - 1) + '-identite';
       changed(c); renderForm(c, true); openAcc(ui.open);
@@ -840,6 +839,7 @@
   }
   function whenTxt(e) {
     if (e.dans === 0) return 'Aujourd\'hui';
+    if (e.dans < 0 && e.type === 'vaccin') return 'Avant le ' + e.echeance; // période de rappel en cours : pas un retard
     if (e.dans < 0) return 'Il y a ' + (-e.dans) + ' j';
     if (e.dans === 1) return 'Demain';
     return 'Dans ' + e.dans + ' j · ' + R.util.fr(e.date);
@@ -880,12 +880,17 @@
     var t = R.TEMPLATES[e.type];
     var isDone = DB.isDone(e.key);
     var info = DB.doneInfo(e.key);
-    var cls = e.dans === 0 ? ' today' : (e.dans < 0 ? ' late' : '');
+    var cls = e.dans === 0 || (e.dans < 0 && e.type === 'vaccin') ? ' today' : (e.dans < 0 ? ' late' : '');
     var h = '<div class="rel' + (isDone ? ' done' : '') + '" data-key="' + esc(e.key) + '"><div class="rel-top"><span class="emo">' + t.emoji + '</span><div class="grow"><h3>' + esc(relTitle(e)) + '</h3><p>' +
       (e.client ? esc(fullName(e.client)) : 'Tous les clients ayant accepté les e-mails') + '</p></div><span class="when' + cls + '">' + esc(whenTxt(e)) + '</span></div>';
     if (isDone) {
       return h + '<div class="rel-actions"><span class="muted small grow">Fait le ' + esc(frDate((info.at || '').slice(0, 10))) + ' (' + esc(info.how) + ')</span>' +
         '<button class="btn ghost sm" data-undo>Annuler</button></div></div>';
+    }
+    if (ui.sent[e.key]) {
+      // Retour de l'appli e-mail/SMS : on demande au lieu de supposer que c'est parti
+      return h + '<div class="rel-actions"><span class="grow small" style="align-self:center"><b>Message envoyé ?</b></span>' +
+        '<button class="btn orange sm" data-sent-yes>' + ic('check') + ' Oui, c\'est fait</button><button class="btn ghost sm" data-sent-no>Pas encore</button></div></div>';
     }
     if (e.groupe) {
       var dests = DB.clients().filter(function (c) { return R.canSend(c, 'email'); });
@@ -900,7 +905,7 @@
     if (auto && e.dans < 0) h += '<button class="btn orange" data-send="email">' + ic('envelope') + ' Envoyer</button>';
     else if (mailOk) h += '<button class="btn orange" data-send="email">' + ic('envelope') + ' E-mail</button>';
     if (smsOk) h += '<button class="btn" data-send="sms">' + ic('comment-sms') + ' SMS</button><button class="btn" data-send="whatsapp" aria-label="WhatsApp">' + ic('whatsapp') + '</button>';
-    if (!mailOk && !smsOk) h += '<a class="btn ghost" href="#/edit/' + encodeURIComponent(c.id) + '">' + ic('pen') + ' ' + (c.email || c.tel ? 'Consentement à recueillir' : 'Coordonnées manquantes') + '</a>';
+    if (!mailOk && !smsOk) h += '<a class="btn ghost" href="#/edit/' + encodeURIComponent(c.id) + '">' + ic('pen') + ' ' + (!c.email && !c.tel ? 'Coordonnées manquantes' : (c.consentEmail === 'Non' && c.consentSms !== 'Oui') || (c.consentSms === 'Non' && !c.email) ? 'Pas de consentement' : 'Consentement à recueillir') + '</a>';
     h += '<button class="btn ghost" data-preview aria-label="Voir le message">' + ic('eye') + '</button><button class="btn ghost" data-done aria-label="Marquer comme fait">' + ic('check') + '</button></div>';
     return h + '<div class="preview-msg" hidden></div></div>';
   }
@@ -912,13 +917,15 @@
       var msg = R.message(e, DB.settings());
       var pv = $('.preview-msg', card);
       var b;
-      if ((b = $('[data-preview]', card))) b.onclick = function () { pv.textContent = (msg.sujet ? 'Objet : ' + msg.sujet + '\n\n' : '') + msg.texte; pv.hidden = !pv.hidden; };
+      if ((b = $('[data-preview]', card))) b.onclick = function () { pv.textContent = (msg.sujet ? 'Objet : ' + msg.sujet + '\n\n' : '') + (msg.email || msg.texte); pv.hidden = !pv.hidden; };
       if ((b = $('[data-done]', card))) b.onclick = function () { DB.markDone(e.key, 'manuel'); toast('Marqué comme fait'); viewRelances(); updateBadge(); };
+      if ((b = $('[data-sent-yes]', card))) b.onclick = function () { DB.markDone(e.key, ui.sent[e.key]); delete ui.sent[e.key]; toast('Marqué comme fait'); viewRelances(); updateBadge(); };
+      if ((b = $('[data-sent-no]', card))) b.onclick = function () { delete ui.sent[e.key]; viewRelances(); };
       if ((b = $('[data-undo]', card))) b.onclick = function () { DB.unmarkDone(e.key); viewRelances(); updateBadge(); };
       if ((b = $('[data-bcc]', card))) b.onclick = function () {
         var dests = DB.clients().filter(function (c) { return R.canSend(c, 'email'); }).map(function (c) { return c.email; });
         N.open('mailto:?bcc=' + dests.map(encodeURIComponent).join(',').replace(/%40/g, '@') + '&subject=' + encodeURIComponent(msg.sujet) + '&body=' + encodeURIComponent(msg.email));
-        DB.markDone(e.key, 'e-mail groupé'); setTimeout(function () { viewRelances(); updateBadge(); }, 400);
+        ui.sent[e.key] = 'e-mail groupé'; setTimeout(viewRelances, 400);
       };
       $$('[data-send]', card).forEach(function (btn) {
         btn.onclick = function () {
@@ -926,8 +933,8 @@
           var l = R.links(e.client, msg, N.isIOS);
           if (!l[how]) { toast('Coordonnée manquante'); return; }
           N.open(l[how]);
-          DB.markDone(e.key, how === 'email' ? 'e-mail' : how);
-          setTimeout(function () { viewRelances(); updateBadge(); toast('Marqué comme envoyé — « Faites » pour annuler'); }, 500);
+          ui.sent[e.key] = how === 'email' ? 'e-mail' : how;
+          setTimeout(viewRelances, 500);
         };
       });
     });
@@ -1155,14 +1162,15 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; });
   window.addEventListener('hashchange', render);
   DB.on(function (type) {
-    // Données modifiées dans un autre onglet : on réaffiche ; le formulaire ouvert repart de la version à jour
-    if (type !== 'reload' || !$sheet.hidden) return;
-    var r = route();
-    if (r.name !== 'edit') render();
-    else if (ui.formClient && DB.get(ui.formClient.id) !== ui.formClient) {
-      var fresh = DB.get(ui.formClient.id);
-      if (fresh) renderForm(fresh, true); else render();
-    }
+    if (type !== 'locked') return;
+    // Les fiches ont été ouvertes dans un autre onglet : celui-ci se met en pause (rien n'est perdu, tout est enregistré)
+    var d = document.createElement('div');
+    d.className = 'lock-screen';
+    d.innerHTML = '<div class="card"><h2>' + ic('lock') + ' Application ouverte ailleurs</h2><p class="muted">Les fiches sont ouvertes dans un autre onglet ou une autre fenêtre. ' +
+      'Celle-ci est en pause pour qu\'aucune modification n\'en écrase une autre. Tout ce que vous aviez saisi est enregistré.</p>' +
+      '<button class="btn orange" id="take-over">Continuer ici</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('#take-over').onclick = function () { location.reload(); };
   });
   DB.on(function (type, err) { if (type === 'error') toast('⚠️ Enregistrement impossible : ' + (err && err.message), 5000); });
   N.onNotificationTap(function (r) { go(r); });

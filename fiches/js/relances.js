@@ -10,6 +10,11 @@
   'use strict';
 
   var DAY = 86400000;
+  /* Une valeur saisie puis masquée (ex. vaccin d'un « chien » devenu poisson) ne génère pas de relance */
+  function applies(a, rule) {
+    var S = global.MP_SCHEMA;
+    return !(S && S.is && S.is[rule]) || !!S.is[rule](a);
+  }
 
   function parseISO(s) {
     if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
@@ -180,7 +185,7 @@
           if (age2 >= 1 && age2 <= 40) push(Object.assign({ type: 'adoption', animal: a, date: d2, age: plural(age2, 'an'),
             key: 'adoption|' + c.id + '|' + a.id + '|' + d2.getFullYear() }, base));
         }
-        var v = parseISO(a.vaccinDate), vr = parseISO(a.vaccinRappel);
+        var v = applies(a, 'hasVaccin') && parseISO(a.vaccinDate), vr = applies(a, 'hasVaccin') && parseISO(a.vaccinRappel);
         if (v || vr) {
           var due = vr || addMonths(v, 12);
           // rappel 30 j avant l'échéance (le temps de prendre RDV), affiché jusqu'à l'échéance
@@ -191,7 +196,7 @@
           if (ev.dans <= after && daysBetween(today, due) >= -before) { ev.dateISO = iso(remind); out.push(ev); }
         }
         [['antiparasite', 'antiparasite', 'anti-puces'], ['vermifuge', 'vermifuge', 'vermifuge']].forEach(function (k) {
-          var p = parseISO(a[k[1] + 'Date']);
+          var p = applies(a, 'hasAntipara') && parseISO(a[k[1] + 'Date']);
           var m = FREQ_MONTHS[a[k[1] + 'Freq']];
           if (!p || !m) return;
           var due2 = addMonths(p, m), guard = 0;
@@ -319,12 +324,22 @@
         if (n) ev('anniv-' + a.id, n, '🎂 Anniversaire de ' + a.nom + ' (' + who + ')', 'Envoyer un petit mot à ' + who + ' — ' + (c.tel || '') + ' ' + (c.email || ''), true);
         var ad = parseISO(a.adoption);
         if (ad) ev('adopt-' + a.id, ad, '🏡 Adoptiversaire de ' + a.nom + ' (' + who + ')', '', true);
-        var v = parseISO(a.vaccinDate), vr = parseISO(a.vaccinRappel);
+        var v = applies(a, 'hasVaccin') && parseISO(a.vaccinDate), vr = applies(a, 'hasVaccin') && parseISO(a.vaccinRappel);
         if (v || vr) { var due = vr || addMonths(v, 12); if (due >= midnight(now)) ev('vaccin-' + a.id + '-' + iso(due), addDays(due, -30), '💉 Rappel vaccin de ' + a.nom + ' le ' + fr(due) + ' (' + who + ')', '', false); }
       });
     });
     L.push('END:VCALENDAR');
-    return L.join('\r\n');
+    // RFC 5545 : lignes de 75 octets max (repliées), fin de ligne CRLF partout
+    function fold(line) {
+      var out = '', n = 0;
+      Array.from(line).forEach(function (ch) {
+        var cp = ch.codePointAt(0), b = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+        if (n + b > 74) { out += '\r\n '; n = 1; }
+        out += ch; n += b;
+      });
+      return out;
+    }
+    return L.map(fold).join('\r\n') + '\r\n';
   }
 
   global.MP_RELANCES = {

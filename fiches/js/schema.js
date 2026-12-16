@@ -205,7 +205,7 @@
         { id: 'alimentMarque', label: 'Marque / référence', type: 'text', placeholder: 'ex. Neutered Small Dog' },
         { id: 'repas', label: 'Horaires et dosages', type: 'textarea', rows: 2, key: true,
           suggest: ['1 dose matin', '1 dose soir', 'à volonté', 'avec la mesure', 'eau fraîche à changer'] },
-        { id: 'conditionsRepas', label: 'Conditions avant le repas', type: 'text', key: true, placeholder: 'ex. assis, attendre le signal' },
+        { id: 'conditionsRepas', label: 'Conditions avant le repas / la sortie', type: 'text', key: true, placeholder: 'ex. assis, attendre le signal, harnais avant la laisse' },
         { id: 'table', label: 'Friandises / restes autorisés ?', type: 'choice', options: ['Non', 'Un peu', 'Oui'], when: notFish },
         { id: 'allergiesAlim', label: 'Allergies / interdits alimentaires', type: 'text', when: notFish }
       ]

@@ -15,12 +15,14 @@
 
 > Les fiches sont enregistrées **uniquement sur le téléphone** (rien sur Internet).
 > 👉 Pensez à faire **Réglages → Exporter** une fois par mois (l'app vous le rappelle) et à envoyer le fichier sur votre Drive / par e-mail à vous-même.
+> ⚠️ Ce fichier de sauvegarde contient **tous les codes d'accès en clair** : gardez-le pour vous (Drive personnel, jamais transféré à un tiers).
+> Dans un navigateur, n'ouvrez l'application que dans **un seul onglet** : si elle est ouverte ailleurs, l'ancien onglet se met en pause (« Continuer ici » pour reprendre), afin qu'aucune saisie n'en écrase une autre.
 
 ## 2. Créer une fiche pendant la visite de présentation
 
-- **Clients → Nouveau client**. Tout est **enregistré à chaque frappe** : aucun bouton « sauvegarder » à chercher, aucune perte si le téléphone sonne.
+- **Clients → Nouveau client**. La date de la visite de présentation est déjà remplie avec la date du jour. Tout est **enregistré à chaque frappe** : aucun bouton « sauvegarder » à chercher, aucune perte si le téléphone sonne.
 - La fiche se remplit **section par section** (Propriétaire → Prestation → l'animal → Logement & accès → Urgences & accord). Touchez un titre pour sauter directement à une section.
-- Les **pastilles** se touchent (un 2ᵉ toucher désélectionne). « Autre… » ouvre une case pour préciser.
+- Les **pastilles** se touchent (un 2ᵉ toucher désélectionne). Une réponse **préremplie** (ex. « Promenade : Oui » si le service Promenades est coché) est signalée « à vérifier » : un toucher la confirme. « Autre… » ouvre une case pour préciser.
 - Les **réponses rapides** en pointillés sous certains champs s'ajoutent d'un toucher.
 - Les questions **s'adaptent** : promenade et aboiements seulement pour un chien, litière pour chat / lapin / furet, chaleurs seulement pour une femelle non stérilisée, etc.
 - Le **point orange** = information importante (celles surlignées sur la fiche papier). Le compteur `3/5` de chaque section et le **pourcentage** en haut montrent ce qui reste. Seuls le nom, le téléphone, le nom et l'espèce de l'animal sont obligatoires.
@@ -52,7 +54,7 @@ L'onglet **Relances** (pastille orange = à faire aujourd'hui) propose automatiq
 | 👋 Prendre des nouvelles | après 6 puis 12 mois sans garde |
 | 📣 Message groupé | ~6 semaines avant chaque période de vacances scolaires |
 
-Un toucher sur **E-mail / SMS / WhatsApp** ouvre le message **déjà rédigé et personnalisé** (prénom du client, nom et âge de l'animal) : il ne reste qu'à l'envoyer. 👁 pour relire le message, ✓ pour marquer comme fait.
+Un toucher sur **E-mail / SMS / WhatsApp** ouvre le message **déjà rédigé et personnalisé** (prénom du client, nom et âge de l'animal) : il ne reste qu'à l'envoyer. En revenant dans l'appli, elle demande **« Message envoyé ? »** : « Oui, c'est fait » la range dans « Faites », « Pas encore » la laisse à faire. 👁 pour relire le message (mention STOP comprise), ✓ pour marquer comme fait sans envoyer.
 
 **Réglages** : signature, lien vers vos avis Google, et **modèles de messages modifiables**.
 **Agenda** : le bouton 📅 ajoute tous les anniversaires (récurrents chaque année) et rappels de vaccins à votre agenda.

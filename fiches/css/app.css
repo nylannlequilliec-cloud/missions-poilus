@@ -309,3 +309,5 @@ details.more summary::-webkit-details-marker { display: none; }
 
 /* Textes très longs sans espace : jamais de débordement horizontal */
 .hero, .hero h1, .kv dd, .card, .client-item, .rel, h1, h2 { overflow-wrap: anywhere; }
+.lock-screen { position: fixed; inset: 0; z-index: 9999; background: rgba(35, 43, 69, .92); display: grid; place-items: center; padding: 20px; }
+.lock-screen .card { max-width: 420px; }

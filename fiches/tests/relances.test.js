@@ -155,4 +155,22 @@ t('régression : changement d\'heure (rappel J-30, suivi J+7, .ics)', () => {
   const s = R.ics([{ ...henry, animaux: [{ id: 'z', nom: 'Oct', naissance: '2020-10-25' }] }]);
   assert.ok(s.includes('DTSTART;VALUE=DATE:20201025') && s.includes('DTEND;VALUE=DATE:20201026'));
 });
+t('Valeur masquée (vaccin saisi puis espèce changée en poisson) : aucune relance santé', () => {
+  require('../js/schema.js');
+  const nemo = { id: 'n1', nom: 'Nemo', espece: 'NAC', nacType: 'Poisson', vaccinDate: '2026-01-20', antiparasite: 'X', antiparasiteDate: '2026-11-24', antiparasiteFreq: 'Tous les mois' };
+  const evs = R.compute([{ ...henry, animaux: [nemo] }], { today: new Date(2026, 11, 16) });
+  assert.deepStrictEqual(evs.filter(e => ['vaccin', 'antiparasite', 'vermifuge'].includes(e.type)), []);
+  assert.ok(!R.ics([{ ...henry, animaux: [nemo] }]).includes('Rappel vaccin'));
+  // et toujours présentes pour un chien
+  assert.ok(R.compute([henry], { today: new Date(2026, 11, 20) }).some(e => e.type === 'vaccin'));
+  delete globalThis.MP_SCHEMA;
+});
+t('ICS conforme RFC 5545 : lignes ≤ 75 octets, CRLF final', () => {
+  const long = { ...henry, prenom: 'Anne-Élisabeth-Marie', nom: 'DE LA FONTAINE-BEAUREGARD', animaux: [{ id: 'q', nom: 'Câline 🐾 la très gentille', naissance: '2020-03-01' }] };
+  const s = R.ics([long]);
+  assert.ok(s.endsWith('\r\n'));
+  s.split('\r\n').forEach(l => assert.ok(Buffer.byteLength(l, 'utf8') <= 75, 'ligne trop longue : ' + l));
+  const unfolded = s.replace(/\r\n /g, '');
+  assert.ok(unfolded.includes('Anniversaire de Câline 🐾 la très gentille (Anne-Élisabeth-Marie DE LA FONTAINE-BEAUREGARD)'));
+});
 console.log(`\n${n} tests OK`);
