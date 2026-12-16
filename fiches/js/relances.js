@@ -14,8 +14,10 @@
   function parseISO(s) {
     if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
     var p = s.split('-');
+    if (+p[0] < 1900) return null;
     var d = new Date(+p[0], +p[1] - 1, +p[2]);
-    return isNaN(d) ? null : d;
+    // refuse les dates impossibles (31 février…) que Date « corrige » toute seule
+    return isNaN(d) || d.getMonth() !== +p[1] - 1 || d.getDate() !== +p[2] ? null : d;
   }
   function iso(d) {
     var m = d.getMonth() + 1, j = d.getDate();
@@ -168,14 +170,14 @@
         if (n) {
           var d = nearestAnniv(n, today, before);
           var age = d.getFullYear() - n.getFullYear();
-          if (age >= 1) push(Object.assign({ type: 'anniv', animal: a, date: d, age: plural(age, 'an'),
+          if (age >= 1 && age <= 40) push(Object.assign({ type: 'anniv', animal: a, date: d, age: plural(age, 'an'),
             key: 'anniv|' + c.id + '|' + a.id + '|' + d.getFullYear() }, base));
         }
         var ad = parseISO(a.adoption);
         if (ad) {
           var d2 = nearestAnniv(ad, today, before);
           var age2 = d2.getFullYear() - ad.getFullYear();
-          if (age2 >= 1) push(Object.assign({ type: 'adoption', animal: a, date: d2, age: plural(age2, 'an'),
+          if (age2 >= 1 && age2 <= 40) push(Object.assign({ type: 'adoption', animal: a, date: d2, age: plural(age2, 'an'),
             key: 'adoption|' + c.id + '|' + a.id + '|' + d2.getFullYear() }, base));
         }
         var v = parseISO(a.vaccinDate), vr = parseISO(a.vaccinRappel);

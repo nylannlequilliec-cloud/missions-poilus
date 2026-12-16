@@ -128,7 +128,7 @@ function envoyerRelances() {
         var y = +jour.slice(0, 4);
         if (annivCetteAnnee_(date, y) !== jour) return;
         var age = y - +date.slice(0, 4);
-        if (age < 1) return;
+        if (age < 1 || age > 40) return;           // date absurde : on n'envoie rien
         var cle = type + '|' + c.id + '|' + a.id + '|' + y;          // même clé que l'application
         if (deja[cle]) return;
         var vars = { maitre: c.prenom || ('M./Mme ' + c.nom), animal: a.nom, age: age + ' an' + (age > 1 ? 's' : '') };

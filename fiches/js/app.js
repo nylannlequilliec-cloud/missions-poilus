@@ -25,11 +25,12 @@
   function initials(s) { return (String(s || '?').trim()[0] || '?').toUpperCase(); }
   function speciesIcon(a) { return a.espece === 'Chat' ? 'cat' : (a.espece === 'Chien' ? 'dog' : 'paw'); }
   function avatar(a, cls) {
-    if (a && a.photo) return '<span class="avatar ' + (cls || '') + '"><img src="' + esc(a.photo) + '" alt=""></span>';
+    if (a && /^data:image\//.test(a.photo || '')) return '<span class="avatar ' + (cls || '') + '"><img src="' + esc(a.photo) + '" alt=""></span>';
     return '<span class="avatar ' + (cls || '') + '">' + (a && a.nom ? esc(initials(a.nom)) : ic(a ? speciesIcon(a) : 'paw')) + '</span>';
   }
   function ageOf(a) {
     var n = R.util.parseISO(a.naissance);
+    if (n && (n > new Date() || n.getFullYear() < 1980)) return 'date à vérifier';
     if (!n) return a.ageApprox ? '~' + a.ageApprox.replace(/\s*ans?$/i, '') + ' ans' : '';
     var t = new Date(), y = t.getFullYear() - n.getFullYear();
     if (t.getMonth() < n.getMonth() || (t.getMonth() === n.getMonth() && t.getDate() < n.getDate())) y--;
@@ -214,6 +215,7 @@
   }
 
   function renderForm(c, keepScroll) {
+    ui.formClient = c;
     var y = window.scrollY;
     var isNew = !c.nom && !c.tel;
     var html = '<header class="top"><button class="icon-btn" id="back" aria-label="Retour">' + ic('arrow-left') + '</button>' +
@@ -274,7 +276,7 @@
         '<input type="file" accept="image/*" data-photo hidden></label>' + (data.photo ? '<button type="button" class="btn ghost sm" data-photo-del>' + ic('trash') + '</button>' : '') + '</div></div>';
     } else if (f.type === 'signature') {
       h += '<div class="lab">' + lab + '</div>';
-      if (data.signature) {
+      if (/^data:image\//.test(data.signature || '')) {
         h += '<img class="sig-img" src="' + esc(data.signature) + '" alt="Signature"><div class="row" style="margin-top:6px"><span class="muted small grow">Signée le ' +
           esc(frDate(data.signatureDate)) + '</span><button type="button" class="btn ghost sm" data-sig-redo>Refaire</button></div>';
       } else {
@@ -286,6 +288,7 @@
       var attrs = ' id="' + fid + '" data-in="' + f.id + '"';
       if (tag === 'input') attrs += ' type="' + (f.type === 'number' ? 'text' : f.type) + '"';
       if (f.type === 'number') attrs += ' inputmode="numeric"';
+      if (f.type === 'date') attrs += ' min="' + (f.past ? '1980-01-01' : '2000-01-01') + '"' + (f.past ? ' max="' + today() + '"' : '');
       if (f.type === 'tel') attrs += ' inputmode="tel"';
       if (f.type === 'email') attrs += ' inputmode="email" autocapitalize="off" spellcheck="false"';
       if (f.inputmode) attrs += ' inputmode="' + f.inputmode + '"';
@@ -415,6 +418,8 @@
     $('#next').onclick = function () { nextAcc(c); };
     $('#done').onclick = function () { finish(c); };
     $('#add-animal').onclick = function () {
+      var last = c.animaux[c.animaux.length - 1];
+      if (c.animaux.length > 1 && last && Object.keys(last).length <= 1) { openAcc('a' + (c.animaux.length - 1) + '-identite'); return; } // anti double-toucher
       c.animaux.push({ id: DB.uid() });
       ui.open = 'a' + (c.animaux.length - 1) + '-identite';
       changed(c); renderForm(c, true); openAcc(ui.open);
@@ -658,7 +663,7 @@
       kvRows(c, c, [['maitre', 'tel'], ['maitre', 'tel2'], ['maitre', 'email'], ['maitre', 'adresse'], ['prestation', 'services'], ['prestation', 'dateVisite'],
         ['prestation', 'du'], ['prestation', 'au'], ['prestation', 'visitesJour'], ['prestation', 'horairePassage'], ['prestation', 'source'], ['urgence', 'notesClient']]) +
       '<dt>Consentement</dt><dd>' + consentTxt(c) + '</dd>' +
-      (c.signature ? '<dt>Signature</dt><dd><img class="sig-img" src="' + esc(c.signature) + '" alt="Signature" style="height:70px"><span class="muted small">le ' + esc(frDate(c.signatureDate)) + '</span></dd>' : '') +
+      (/^data:image\//.test(c.signature || '') ? '<dt>Signature</dt><dd><img class="sig-img" src="' + esc(c.signature) + '" alt="Signature" style="height:70px"><span class="muted small">le ' + esc(frDate(c.signatureDate)) + '</span></dd>' : '') +
       '</dl></div>';
 
     // Gardes
@@ -1149,6 +1154,16 @@
   /* ---------------- Démarrage ---------------- */
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; });
   window.addEventListener('hashchange', render);
+  DB.on(function (type) {
+    // Données modifiées dans un autre onglet : on réaffiche ; le formulaire ouvert repart de la version à jour
+    if (type !== 'reload' || !$sheet.hidden) return;
+    var r = route();
+    if (r.name !== 'edit') render();
+    else if (ui.formClient && DB.get(ui.formClient.id) !== ui.formClient) {
+      var fresh = DB.get(ui.formClient.id);
+      if (fresh) renderForm(fresh, true); else render();
+    }
+  });
   DB.on(function (type, err) { if (type === 'error') toast('⚠️ Enregistrement impossible : ' + (err && err.message), 5000); });
   N.onNotificationTap(function (r) { go(r); });
   N.onBackButton(function () {

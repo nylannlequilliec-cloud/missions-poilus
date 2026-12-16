@@ -7,7 +7,7 @@ var FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css?v=3',
   'img/logo.png', 'img/icon-192.png', 'img/icon-512.png', 'integrations/relances-auto.gs'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {

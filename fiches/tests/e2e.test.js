@@ -674,6 +674,51 @@ async function main() {
   });
 
   /* 10 */
+  await test('11. Stockage abîmé : visite nulle, réglages invalides, fiche sans id, photo perdue → l\'appli démarre', async () => {
+    await withApp(async (page) => {
+      await page.evaluate(() => {
+        localStorage.setItem('mp-fiches-v1', JSON.stringify({ version: 1, settings: 'x', done: [], savedAt: new Date().toISOString(), clients: [
+          { id: 'z1', nom: 'NULLVISITE', tel: '0600000001', visites: [null, 'x', { du: '2026-01-01', au: '2026-01-05' }], animaux: [{ id: 'z1a', nom: 'Bob', espece: 'Chien', photo: 'idb', naissance: '0001-01-01' }] },
+          { nom: 'SANSID', tel: '0600000002', animaux: [{ nom: 'Mimi', espece: 'Chat', naissance: '3000-01-01' }] }] }));
+      });
+      await page.reload();
+      await page.waitForSelector('.client-item');
+      assert.strictEqual(await page.locator('.client-item').count(), 2);
+      assert.strictEqual(await page.locator('img[src="idb"]').count(), 0, 'image cassée « idb » affichée');
+      await page.locator('.client-item', { hasText: 'SANSID' }).click();
+      await page.waitForSelector('.hero');
+      assert.ok(!/undefined/.test(page.url()), 'lien vers /client/undefined');
+      assert.ok((await page.locator('.hero').textContent()).includes('Mimi'));
+      await page.goto(BASE + '#/relances');
+      await page.waitForSelector('.wrap');
+      assert.ok(!(await page.locator('body').textContent()).includes('Anniversaire de Bob'), 'anniversaire généré pour une date de naissance absurde');
+      await page.goto(BASE + '#/reglages');
+      await page.waitForSelector('#s-key');
+      assert.ok((await page.inputValue('#s-key')).length > 8, 'clé non générée (réglages invalides)');
+    });
+  });
+
+  await test('12. Deux onglets : les modifications de l\'un ne sont pas écrasées par l\'autre', async () => {
+    const ctx = await newCtx();
+    try {
+      const a = await newPage(ctx), b = await newPage(ctx);
+      await seed(a, [mkClient({ id: 'tA', nom: 'ALPHA' }), mkClient({ id: 'tB', nom: 'BRAVO' })]);
+      await b.goto(BASE); await b.waitForSelector('.client-item');
+      // onglet A : modifie ALPHA
+      await a.goto(BASE + '#/edit/tA'); await a.waitForSelector('#form');
+      await a.fill('#c-prenom', 'Alice'); await a.waitForTimeout(600);
+      // onglet B (ouvert avant) : modifie BRAVO puis crée une fiche
+      await b.goto(BASE + '#/edit/tB'); await b.waitForSelector('#form');
+      await b.fill('#c-prenom', 'Bob'); await b.waitForTimeout(600);
+      // onglet A modifie encore ALPHA (il doit avoir reçu la modif de B)
+      await a.fill('#c-notes', 'Note A').catch(() => {});
+      await a.fill('#c-prenom', 'Alicia'); await a.waitForTimeout(600);
+      const c = await newPage(ctx); await c.goto(BASE); await c.waitForSelector('.client-item');
+      const st = await c.evaluate(() => MP_STORE.clients().map(x => x.nom + ':' + (x.prenom || '')).sort().join('|'));
+      assert.strictEqual(st, 'ALPHA:Alicia|BRAVO:Bob');
+    } finally { await ctx.close(); }
+  });
+
   await test('10. Aucune erreur console / pageerror pendant toute la suite', async () => {
     assert.deepStrictEqual(consoleErrors.map(e => '[' + e.test + '] ' + e.kind + ': ' + e.text), []);
   });

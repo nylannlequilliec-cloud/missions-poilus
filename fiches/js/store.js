@@ -24,11 +24,15 @@
   function empty() { return { version: 1, clients: [], done: {}, settings: {}, savedAt: null }; }
   function valid(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.clients)) return null;
-    d.done = d.done || {}; d.settings = d.settings || {};
-    d.clients = d.clients.filter(function (c) { return c && typeof c === 'object'; });
+    var obj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+    if (!obj(d.done)) d.done = {};
+    if (!obj(d.settings)) d.settings = {};
+    d.clients = d.clients.filter(obj);
     d.clients.forEach(function (c) {
-      c.animaux = Array.isArray(c.animaux) ? c.animaux.filter(function (a) { return a && typeof a === 'object'; }) : [];
-      c.visites = Array.isArray(c.visites) ? c.visites : [];
+      if (typeof c.id !== 'string' || !c.id) c.id = uid();
+      c.animaux = Array.isArray(c.animaux) ? c.animaux.filter(obj) : [];
+      c.animaux.forEach(function (a) { if (typeof a.id !== 'string' || !a.id) a.id = uid(); });
+      c.visites = Array.isArray(c.visites) ? c.visites.filter(obj) : [];
     });
     return d;
   }
@@ -77,17 +81,23 @@
       return v;
     });
   }
-  function mergePhotos(target, source) {
-    // si le miroir est plus récent que l'IDB, on récupère les photos de l'IDB
+  /* Remet les photos (marqueur 'idb') depuis une autre copie.
+     keep = true : laisse le marqueur si la photo n'est pas trouvée (une autre source suivra). */
+  function mergePhotos(target, source, keep) {
     var byId = {};
-    (source.clients || []).forEach(function (c) { byId[c.id] = c; });
+    ((source && source.clients) || []).forEach(function (c) { if (c) byId[c.id] = c; });
+    var pick = function (v) { return typeof v === 'string' && v.indexOf('data:') === 0 ? v : null; };
     target.clients.forEach(function (c) {
-      var s = byId[c.id]; if (!s) return;
-      if (c.signature === 'idb') c.signature = s.signature || '';
-      var am = {}; (s.animaux || []).forEach(function (a) { am[a.id] = a; });
-      c.animaux.forEach(function (a) { if (a.photo === 'idb') a.photo = (am[a.id] && am[a.id].photo) || ''; });
+      var s = byId[c.id] || {};
+      if (c.signature === 'idb') c.signature = pick(s.signature) || (keep ? 'idb' : '');
+      var am = {}; (s.animaux || []).forEach(function (a) { if (a) am[a.id] = a; });
+      c.animaux.forEach(function (a) { if (a.photo === 'idb') a.photo = pick(am[a.id] && am[a.id].photo) || (keep ? 'idb' : ''); });
     });
     return target;
+  }
+
+  function hasMarkers(d) {
+    return d.clients.some(function (c) { return c.signature === 'idb' || c.animaux.some(function (a) { return a.photo === 'idb'; }); });
   }
 
   function init() {
@@ -98,7 +108,7 @@
       fromIdb = valid(fromIdb);
       var fromLs = parse(localStorage.getItem(KEY)) || parse(localStorage.getItem(BAK));
       if (fromIdb && fromLs && (fromLs.savedAt || '') > (fromIdb.savedAt || '')) db = mergePhotos(fromLs, fromIdb);
-      else db = fromIdb || (fromLs ? mergePhotos(fromLs, empty()) : null) || empty();
+      else db = fromIdb ? mergePhotos(fromIdb, null) : (fromLs ? mergePhotos(fromLs, null) : empty());
       if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) { /* noop */ } }
       return db;
     });
@@ -114,7 +124,9 @@
       if (prev && prev !== raw) { try { localStorage.setItem(BAK, prev); } catch (e) { localStorage.removeItem(BAK); } }
       localStorage.setItem(KEY, raw);
     } catch (e) { ok = false; }
-    var p = idbPut('db', JSON.parse(JSON.stringify(db))).then(function (r) {
+    // Photo encore « en attente » (marqueur) : on la reprend dans l'IDB avant d'écrire, pour ne jamais l'écraser
+    var p = (hasMarkers(db) ? idbGet('db').then(function (cur) { mergePhotos(db, valid(cur), true); }) : Promise.resolve())
+      .then(function () { return idbPut('db', JSON.parse(JSON.stringify(db))); }).then(function (r) {
       if (!r && !ok) notify('error', new Error('Stockage plein ou indisponible'));
       notify('save');
       return r || ok;
@@ -127,6 +139,25 @@
     timer = setTimeout(writeNow, 250);
     return Promise.resolve(true);
   }
+  /* Un autre onglet (navigateur) a enregistré : on recharge ses données au lieu de les écraser plus tard. */
+  global.addEventListener && global.addEventListener('storage', function (e) {
+    if (e.key !== KEY || !e.newValue || !db) return;
+    var other = parse(e.newValue);
+    if (!other || (other.savedAt || '') <= (db.savedAt || '')) return;
+    var pending = !!timer;
+    var mine = db;
+    // nos modifications pas encore enregistrées (fiches plus récentes ici) sont gardées
+    var byId = {}; other.clients.forEach(function (c) { byId[c.id] = c; });
+    mine.clients.forEach(function (c) {
+      var o = byId[c.id];
+      if (o && (c.updatedAt || '') > (o.updatedAt || '')) other.clients[other.clients.indexOf(o)] = c;
+      else if (!o && pending && (c.updatedAt || '') > (other.savedAt || '')) other.clients.unshift(c);
+    });
+    db = mergePhotos(other, mine, true);
+    idbGet('db').then(function (fromIdb) { mergePhotos(db, valid(fromIdb), true); notify('reload'); });
+    if (pending) save();
+  });
+
   // Ne jamais perdre la dernière frappe
   global.addEventListener && global.addEventListener('pagehide', function () { if (timer) writeNow(); });
   document.addEventListener && document.addEventListener('visibilitychange', function () { if (document.hidden && timer) writeNow(); });

@@ -306,3 +306,6 @@ details.more summary::-webkit-details-marker { display: none; }
   .card { box-shadow: none; border: 1px solid var(--ligne); break-inside: avoid; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Textes très longs sans espace : jamais de débordement horizontal */
+.hero, .hero h1, .kv dd, .card, .client-item, .rel, h1, h2 { overflow-wrap: anywhere; }
