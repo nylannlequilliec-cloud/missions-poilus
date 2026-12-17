@@ -12,6 +12,43 @@
   status = 301
   force = true
 
+# Dossiers techniques des fiches clients : jamais servis sur le site
+[[redirects]]
+  from = "/fiches-android/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/fiches/tests/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.github/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+# Application fiches clients : la page et le service worker sont toujours revalidés
+[[headers]]
+  for = "/fiches/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/fiches/"
+  [headers.values]
+    Cache-Control = "no-cache"
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/fiches/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+    X-Robots-Tag = "noindex, nofollow"
+
 [build]
   command = ""
   publish = "."

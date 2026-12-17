@@ -1,0 +1,159 @@
+# Application Android « Fiches Poilus » : build de l'APK, test dans un émulateur,
+# publication dans la release GitHub « fiches-android » (lien de téléchargement direct).
+name: Fiches clients — APK Android
+
+on:
+  push:
+    paths:
+      - 'fiches/**'
+      - 'fiches-android/**'
+      - '.github/workflows/fiches-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fiches-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: SDK Android (préinstallé sur le runner)
+        run: echo "ANDROID_HOME=$ANDROID_HOME" && ls "$ANDROID_HOME/platforms" | tail -3
+
+      - name: Tests unitaires (relances + script Google simulé)
+        run: |
+          TZ=Europe/Paris node fiches/tests/relances.test.js
+          node fiches/tests/apps-script.test.js
+
+      - name: Dépendances Capacitor
+        working-directory: fiches-android
+        run: npm ci
+
+      - name: Copie de l'application web + synchro Android
+        working-directory: fiches-android
+        run: npm run sync
+
+      - name: Clé de signature privée (secrets GitHub)
+        env:
+          KS: ${{ secrets.FICHES_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "FICHES_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNATURE=stable" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret FICHES_KEYSTORE_B64 absent : APK signé avec une clé temporaire (voir fiches-android/README.md)"
+            echo "SIGNATURE=temporaire" >> "$GITHUB_ENV"
+          fi
+          echo "$SIGNATURE"
+
+      - name: Build APK (release signé + debug pour le test)
+        working-directory: fiches-android/android
+        env:
+          FICHES_KEYSTORE_PASSWORD: ${{ secrets.FICHES_KEYSTORE_PASSWORD }}
+          FICHES_KEY_ALIAS: ${{ secrets.FICHES_KEY_ALIAS }}
+          FICHES_KEY_PASSWORD: ${{ secrets.FICHES_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease assembleDebug
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/FichesPoilus.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-debug.apk"
+          ls -la "$GITHUB_WORKSPACE"/*.apk
+          echo "$SIGNATURE" > "$GITHUB_WORKSPACE/signature.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            FichesPoilus.apk
+            app-debug.apk
+            signature.txt
+
+  emulator-test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Client de test (playwright-core, sans navigateur)
+        run: npm install --no-save --no-package-lock playwright-core@1
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Cache de l'image système Android (évite un retéléchargement fragile)
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+          key: sysimg-34-google_apis-x86_64-v1
+      - name: Test e2e dans l'application Android (émulateur API 34)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash fiches-android/scripts/emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-results
+          path: emulator-results/
+
+  release:
+    needs: [build, emulator-test]
+    # Seules les branches validées publient l'APK téléchargeable
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/trusting-hypatia-bux3wm'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Type de signature
+        run: echo "SIGNATURE=$(cat signature.txt)" >> "$GITHUB_ENV"
+      - name: Publier l'APK (release « fiches-android »)
+        uses: softprops/action-gh-release@v2
+        with:
+          # un tag par build (un tag existant ne se déplace pas) ; « latest » = lien stable :
+          # https://github.com/<dépôt>/releases/latest/download/FichesPoilus.apk
+          tag_name: fiches-android-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Fiches Poilus — application Android (build ${{ github.run_number }})
+          prerelease: false
+          make_latest: true
+          files: FichesPoilus.apk
+          body: |
+            📱 **Application Android « Fiches Poilus »** (build ${{ github.run_number }}, commit ${{ github.sha }})
+
+            **Installer** : sur le téléphone Android, ouvrir ce lien et toucher `FichesPoilus.apk`, puis autoriser
+            « Installer des applications inconnues » pour le navigateur quand Android le demande.
+
+            **Mettre à jour** : réinstaller le nouvel APK par-dessus, les fiches sont conservées.
+
+            Signature de ce build : **${{ env.SIGNATURE }}**${{ env.SIGNATURE == 'temporaire' && ' ⚠️ clé temporaire : avant de mettre à jour, exportez une sauvegarde (Réglages), désinstallez, installez, réimportez. Ajoutez les secrets de signature pour supprimer cette contrainte.' || '' }}

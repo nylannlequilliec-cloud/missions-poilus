@@ -13,6 +13,13 @@ Taxi animalier · Urgences vétérinaires · Livraison · Promenades adaptées �
 - Réservation : Google Apps Script (agenda + e-mails + devis Abby + acompte Stancer) — voir le fichier `reservation.gs` **hors dépôt** (secrets)
 - SEO : title/description/OG/Twitter/JSON-LD par page, `sitemap.xml`, `robots.txt`, mots-clés dans `src/data/seo_keywords.json`
 
+## Fiches clients (application de la pet-sitter)
+
+- `fiches/` : application hors-ligne (PWA) de fiches clients et de relances de fidélisation, servie sur `/fiches/` (non indexée). Mode d'emploi : `fiches/MODE-EMPLOI.md`.
+- `fiches-android/` : empaquetage Android (Capacitor). APK compilé, testé sur émulateur et publié par `.github/workflows/fiches-android.yml` :
+  `https://github.com/nylannlequilliec-cloud/missions-poilus/releases/latest/download/FichesPoilus.apk`
+- Tests : `bash fiches/tests/run-all.sh`
+
 ## Pages
 
 | Page | Fichier |

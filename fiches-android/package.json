@@ -1,0 +1,22 @@
+{
+  "name": "mission-poilus-fiches-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application Android native (Capacitor) des fiches clients Mission Poilus — le code de l'app est dans ../fiches",
+  "scripts": {
+    "www": "node scripts/prepare-www.js",
+    "sync": "npm run www && npx cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /fiches/
 
 Sitemap: https://mission-poilus.com/sitemap.xml
